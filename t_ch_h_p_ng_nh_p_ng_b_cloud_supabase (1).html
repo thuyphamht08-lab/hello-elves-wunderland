@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./supabase-config.js"></script>
   <style>
     :root {
       --bg: #F1EBAB;
@@ -2149,6 +2150,21 @@
           <button type="button" class="btn btn-primary" id="cloudSyncNowBtn" style="padding:6px 12px; font-size:0.82rem;">🔄 Đồng bộ ngay</button>
           <button type="button" class="btn btn-outline" id="authLogoutBtn" style="padding:6px 12px; font-size:0.82rem; color:var(--danger);">🚪 Đăng xuất</button>
         </div>
+      </div>
+      <div id="publishedReleaseInfo" style="display:none; margin:0 0 12px; padding:9px 11px; border-radius:10px; background:#f7f5e8; font-size:0.8rem; color:var(--muted);"></div>
+      <div id="adminPanel" style="display:none; margin:12px 0; padding:12px; border:1.5px solid #eab308; border-radius:14px; background:#fffdf1;">
+        <h3 style="margin:0 0 8px; color:var(--primary-dark);">👑 Quản trị website</h3>
+        <div style="font-weight:900; font-size:0.85rem;">Tài khoản chờ duyệt</div>
+        <button type="button" class="btn btn-outline" id="refreshPendingAccountsBtn" style="margin:7px 0; padding:6px 10px; font-size:0.8rem;">↻ Làm mới danh sách</button>
+        <div id="pendingAccountsList" style="display:grid; gap:7px;"></div>
+        <div style="border-top:1px dashed var(--border); margin-top:12px; padding-top:10px;">
+          <div style="font-weight:900; font-size:0.85rem;">Phát hành nội dung chung</div>
+          <div style="font-size:0.77rem; color:var(--muted); margin:4px 0 7px;">Chỉnh nội dung trong ứng dụng trước, sau đó tạo bản phát hành để chia sẻ cho mọi người.</div>
+          <input type="text" class="text-input" id="releaseVersionInput" placeholder="Phiên bản, ví dụ 1.0.1" style="max-width:100%; padding:7px 10px; font-size:0.8rem; margin-bottom:6px;" />
+          <textarea class="text-input" id="releaseNotesInput" rows="3" placeholder="Ghi chú cập nhật..." style="width:100%; padding:7px 10px; font-size:0.8rem; resize:vertical;"></textarea>
+          <button type="button" class="btn btn-gold" id="publishContentBtn" style="margin-top:7px; padding:7px 11px; font-size:0.8rem;">🚀 Phát hành nội dung</button>
+        </div>
+        <div id="adminStatusMsg" style="margin-top:8px; font-size:0.8rem; font-weight:800; color:var(--primary-dark);"></div>
       </div>
 
       <div id="authFormBox" style="display:grid; gap:8px;">
@@ -9678,14 +9694,21 @@
 
     // ====== SUPABASE AUTH & CLOUD SYNC ======
     let sbClient = null;
+    let sbAuthSubscription = null;
     let currentAuthUser = null;
     let currentUserRole = "user";
+    let currentAccountStatus = "guest";
     let cloudSyncTimer = null;
+    const PUBLISHED_CONTENT_KEYS = [
+      "customVocab", "customKanji", "multiLangVocab", "multiLangTables",
+      "articles", "articlePlaylists", "customGrammar", "customTopics", "siteMeta"
+    ];
 
     function getSbConfig() {
+      const defaults = window.ELVES_SUPABASE_CONFIG || {};
       return {
-        url: localStorage.getItem("elves_sb_url") || "",
-        key: localStorage.getItem("elves_sb_key") || ""
+        url: localStorage.getItem("elves_sb_url") || defaults.url || "",
+        key: localStorage.getItem("elves_sb_key") || defaults.anonKey || ""
       };
     }
 
@@ -9695,28 +9718,132 @@
       const formBox = document.getElementById("authFormBox");
       const emailLbl = document.getElementById("authUserEmailLabel");
       const roleLbl = document.getElementById("authUserRoleLabel");
+      const syncBtn = document.getElementById("cloudSyncNowBtn");
+      const adminPanel = document.getElementById("adminPanel");
 
       if (currentAuthUser) {
         const shortName = (currentAuthUser.email || "Tài khoản").split("@")[0];
-        if (openBtn) openBtn.textContent = currentUserRole === "admin" ? `👑 ${shortName}` : `👤 ${shortName}`;
+        if (openBtn) openBtn.textContent = currentUserRole === "admin" && currentAccountStatus === "approved" ? `👑 ${shortName}` : `👤 ${shortName}`;
         if (infoBox) infoBox.style.display = "block";
         if (formBox) formBox.style.display = "none";
         if (emailLbl) emailLbl.textContent = `📧 ${currentAuthUser.email}`;
-        if (roleLbl) roleLbl.textContent = currentUserRole === "admin" ? "Quyền: 👑 Admin (chủ web)" : "Quyền: 🎓 Học viên";
+        if (roleLbl) {
+          if (currentAccountStatus === "pending") roleLbl.textContent = "⏳ Tài khoản đang chờ chủ web duyệt.";
+          else if (currentAccountStatus === "rejected") roleLbl.textContent = "❌ Tài khoản chưa được duyệt. Hãy liên hệ chủ web.";
+          else roleLbl.textContent = currentUserRole === "admin" ? "Quyền: 👑 Admin (chủ web)" : "Quyền: 🎓 Học viên";
+        }
+        if (syncBtn) syncBtn.style.display = currentAccountStatus === "approved" ? "" : "none";
+        if (adminPanel) adminPanel.style.display = currentAccountStatus === "approved" && currentUserRole === "admin" ? "block" : "none";
       } else {
         if (openBtn) openBtn.textContent = "👤 Đăng nhập";
         if (infoBox) infoBox.style.display = "none";
         if (formBox) formBox.style.display = "grid";
+        if (adminPanel) adminPanel.style.display = "none";
+      }
+    }
+
+    function contentItemKey(item) {
+      return item && item.id != null ? String(item.id) : JSON.stringify(item);
+    }
+
+    function mergeContentArray(current, published) {
+      const merged = new Map();
+      for (const item of Array.isArray(current) ? current : []) {
+        merged.set(contentItemKey(item), item);
+      }
+      for (const item of Array.isArray(published) ? published : []) {
+        merged.set(contentItemKey(item), item);
+      }
+      return [...merged.values()];
+    }
+
+    function applyPublishedContent(content) {
+      if (!content || typeof content !== "object") return;
+      const previousIds = state._publishedContentIds || {};
+      const nextIds = {};
+      const perLanguageKeys = ["customVocab", "customGrammar", "customTopics"];
+      for (const key of PUBLISHED_CONTENT_KEYS) {
+        if (!Object.prototype.hasOwnProperty.call(content, key)) continue;
+        if (perLanguageKeys.includes(key)) {
+          const current = state[key] || {};
+          const published = content[key] || {};
+          state[key] = { ...current };
+          nextIds[key] = {};
+          for (const lang of ["de", "en", "ja"]) {
+            const oldIds = new Set(previousIds[key]?.[lang] || []);
+            const personal = (Array.isArray(current[lang]) ? current[lang] : [])
+              .filter(item => !oldIds.has(contentItemKey(item)));
+            const publishedItems = Array.isArray(published[lang]) ? published[lang] : [];
+            state[key][lang] = mergeContentArray(personal, publishedItems);
+            nextIds[key][lang] = publishedItems.map(contentItemKey);
+          }
+        } else if (Array.isArray(content[key])) {
+          const oldIds = new Set(previousIds[key] || []);
+          const personal = (Array.isArray(state[key]) ? state[key] : [])
+            .filter(item => !oldIds.has(contentItemKey(item)));
+          state[key] = mergeContentArray(personal, content[key]);
+          nextIds[key] = content[key].map(contentItemKey);
+        } else if (key === "siteMeta" && content[key] && typeof content[key] === "object") {
+          state.siteMeta = { ...DEFAULT_STATE.siteMeta, ...content.siteMeta };
+        } else {
+          state[key] = content[key];
+        }
+      }
+      state._publishedContentIds = nextIds;
+      saveState();
+      renderHeader();
+      loadPracticePool();
+      renderVocabCabinet();
+      renderPathsAndGrammar();
+      renderCollectionsTab();
+    }
+
+    async function loadPublishedContent() {
+      if (!sbClient) return;
+      const { data, error } = await sbClient
+        .from("site_releases")
+        .select("version,notes,content_json,published_at")
+        .order("published_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+
+      const info = document.getElementById("publishedReleaseInfo");
+      if (!data) {
+        if (info) info.style.display = "none";
+        return;
+      }
+      applyPublishedContent(data.content_json);
+      if (info) {
+        info.textContent = `Nội dung ${data.version} · ${data.notes || "Đã cập nhật nội dung học."}`;
+        info.style.display = "block";
       }
     }
 
     async function pullCloudProgress() {
       if (!sbClient || !currentAuthUser) return;
       try {
-        const { data: prof } = await sbClient.from("profiles").select("role").eq("id", currentAuthUser.id).single();
-        if (prof?.role) currentUserRole = prof.role;
+        const { data: prof, error: profileError } = await sbClient
+          .from("profiles")
+          .select("role,status")
+          .eq("id", currentAuthUser.id)
+          .maybeSingle();
+        if (profileError) throw profileError;
+        currentUserRole = prof?.role || "user";
+        currentAccountStatus = prof?.status || "pending";
+        updateAuthUI();
 
-        const { data } = await sbClient.from("user_progress").select("state_json").eq("user_id", currentAuthUser.id).single();
+        if (currentAccountStatus !== "approved") {
+          await loadPublishedContent();
+          return;
+        }
+
+        const { data, error } = await sbClient
+          .from("user_progress")
+          .select("state_json")
+          .eq("user_id", currentAuthUser.id)
+          .maybeSingle();
+        if (error) throw error;
         if (data?.state_json && typeof data.state_json === "object" && Object.keys(data.state_json).length > 0) {
           state = { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...data.state_json };
           localStorage.setItem("elves_wunderland_state_v2", JSON.stringify(state));
@@ -9727,31 +9854,34 @@
           renderCollectionsTab();
           showToast("☁️ Đã tải tiến độ học từ đám mây!");
         }
+        await loadPublishedContent();
         updateAuthUI();
+        if (currentAccountStatus === "approved" && currentUserRole === "admin") {
+          await refreshPendingAccounts();
+        }
       } catch (e) {
         console.warn("pullCloudProgress:", e);
+        const statusEl = document.getElementById("authStatusMsg");
+        if (statusEl) statusEl.textContent = "❌ Không tải được dữ liệu Supabase. Hãy kiểm tra cấu hình và chạy supabase-setup.sql.";
       }
     }
 
     async function pushCloudProgress() {
-      if (!sbClient || !currentAuthUser) return;
-      try {
-        await sbClient.from("user_progress").upsert({
+      if (!sbClient || !currentAuthUser || currentAccountStatus !== "approved") return;
+      const { error } = await sbClient.from("user_progress").upsert({
           user_id: currentAuthUser.id,
           state_json: state,
           updated_at: new Date().toISOString()
         });
-      } catch (e) {
-        console.warn("pushCloudProgress:", e);
-      }
+      if (error) throw error;
     }
 
     const _origSaveState = saveState;
     saveState = function() {
       _origSaveState();
-      if (sbClient && currentAuthUser) {
+      if (sbClient && currentAuthUser && currentAccountStatus === "approved") {
         clearTimeout(cloudSyncTimer);
-        cloudSyncTimer = setTimeout(pushCloudProgress, 1800);
+        cloudSyncTimer = setTimeout(() => pushCloudProgress().catch(e => console.warn("pushCloudProgress:", e)), 1800);
       }
     };
 
@@ -9759,24 +9889,124 @@
       const { url, key } = getSbConfig();
       if (url && key && window.supabase && typeof window.supabase.createClient === "function") {
         try {
+          sbAuthSubscription?.unsubscribe();
           sbClient = window.supabase.createClient(url, key);
-          sbClient.auth.getSession().then(({ data }) => {
-            if (data?.session?.user) {
-              currentAuthUser = data.session.user;
-              updateAuthUI();
+          const { data } = sbClient.auth.onAuthStateChange((_evt, session) => {
+            currentAuthUser = session?.user || null;
+            if (!currentAuthUser) {
+              currentUserRole = "user";
+              currentAccountStatus = "guest";
+            } else {
+              currentUserRole = "user";
+              currentAccountStatus = "pending";
+            }
+            updateAuthUI();
+            if (currentAuthUser) {
               pullCloudProgress();
+            } else {
+              loadPublishedContent().catch(e => {
+                console.warn("loadPublishedContent:", e);
+                const statusEl = document.getElementById("authStatusMsg");
+                if (statusEl) statusEl.textContent = "⚠️ Chưa tải được dữ liệu dùng chung. Hãy chạy supabase-setup.sql trong Supabase.";
+              });
             }
           });
-          sbClient.auth.onAuthStateChange((_evt, session) => {
-            currentAuthUser = session?.user || null;
-            if (!currentAuthUser) currentUserRole = "user";
-            updateAuthUI();
-            if (currentAuthUser) pullCloudProgress();
-          });
+          sbAuthSubscription = data.subscription;
         } catch (e) {
           console.warn("Supabase init error:", e);
+          const statusEl = document.getElementById("authStatusMsg");
+          if (statusEl) statusEl.textContent = "❌ Không khởi tạo được Supabase. Hãy kiểm tra URL và anon key.";
         }
+      } else {
+        const statusEl = document.getElementById("authStatusMsg");
+        if (statusEl) statusEl.textContent = "⚠️ Supabase chưa sẵn sàng. Kiểm tra kết nối mạng hoặc cấu hình project.";
       }
+    }
+
+    async function refreshPendingAccounts() {
+      const list = document.getElementById("pendingAccountsList");
+      const adminStatus = document.getElementById("adminStatusMsg");
+      if (!sbClient || currentUserRole !== "admin" || currentAccountStatus !== "approved") return;
+      if (adminStatus) adminStatus.textContent = "";
+      const { data, error } = await sbClient
+        .from("profiles")
+        .select("id,email,created_at")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true });
+      if (error) {
+        if (adminStatus) adminStatus.textContent = `❌ ${error.message}`;
+        return;
+      }
+      if (!list) return;
+      list.replaceChildren();
+      if (!data?.length) {
+        list.textContent = "Không có tài khoản đang chờ.";
+        return;
+      }
+      for (const account of data) {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid var(--border);border-radius:10px;background:#fff;";
+        const email = document.createElement("span");
+        email.textContent = account.email || "Email chưa có";
+        email.style.cssText = "min-width:0;overflow-wrap:anywhere;font-size:0.8rem;font-weight:800;";
+        const actions = document.createElement("div");
+        actions.style.cssText = "display:flex;gap:5px;flex-shrink:0;";
+        for (const [status, label] of [["approved", "Duyệt"], ["rejected", "Từ chối"]]) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = status === "approved" ? "btn btn-primary" : "btn btn-outline";
+          button.textContent = label;
+          button.style.cssText = "padding:5px 8px;font-size:0.75rem;";
+          button.addEventListener("click", () => updateAccountStatus(account.id, status));
+          actions.append(button);
+        }
+        row.append(email, actions);
+        list.append(row);
+      }
+    }
+
+    async function updateAccountStatus(userId, status) {
+      const adminStatus = document.getElementById("adminStatusMsg");
+      const { data, error } = await sbClient
+        .from("profiles")
+        .update({ status })
+        .eq("id", userId)
+        .eq("status", "pending")
+        .select("id");
+      if (error) {
+        if (adminStatus) adminStatus.textContent = `❌ ${error.message}`;
+        return;
+      }
+      if (!data?.length) {
+        if (adminStatus) adminStatus.textContent = "⚠️ Tài khoản đã được xử lý hoặc bạn không có quyền.";
+        return;
+      }
+      if (adminStatus) adminStatus.textContent = status === "approved" ? "✅ Đã duyệt tài khoản." : "✅ Đã từ chối tài khoản.";
+      await refreshPendingAccounts();
+    }
+
+    async function publishSiteContent() {
+      const adminStatus = document.getElementById("adminStatusMsg");
+      const version = (document.getElementById("releaseVersionInput")?.value || "").trim();
+      const notes = (document.getElementById("releaseNotesInput")?.value || "").trim();
+      if (!version) {
+        if (adminStatus) adminStatus.textContent = "⚠️ Hãy nhập mã phiên bản.";
+        return;
+      }
+      const content = {};
+      for (const key of PUBLISHED_CONTENT_KEYS) content[key] = state[key];
+      const { error } = await sbClient.from("site_releases").insert({
+        version,
+        notes,
+        content_json: content,
+        published_by: currentAuthUser.id
+      });
+      if (error) {
+        if (adminStatus) adminStatus.textContent = `❌ Không phát hành được: ${error.message}`;
+        return;
+      }
+      if (adminStatus) adminStatus.textContent = `✅ Đã phát hành nội dung ${version}.`;
+      await loadPublishedContent();
     }
 
     function initSupabaseAuthAndSync() {
@@ -9793,6 +10023,8 @@
 
       openBtn?.addEventListener("click", () => modal?.classList.add("open"));
       closeBtn?.addEventListener("click", () => modal?.classList.remove("open"));
+      document.getElementById("refreshPendingAccountsBtn")?.addEventListener("click", refreshPendingAccounts);
+      document.getElementById("publishContentBtn")?.addEventListener("click", publishSiteContent);
 
       document.getElementById("saveSbConfigBtn")?.addEventListener("click", () => {
         const u = (sbUrlIn?.value || "").trim();
@@ -9809,7 +10041,7 @@
         const password = (document.getElementById("authPasswordInput")?.value || "").trim();
         if (!email || password.length < 6) { if (statusEl) statusEl.textContent = "⚠️ Nhập email hợp lệ và mật khẩu ≥ 6 ký tự."; return; }
         const { error } = await sbClient.auth.signUp({ email, password });
-        if (statusEl) statusEl.textContent = error ? `❌ ${error.message}` : "✅ Đăng ký thành công! Bạn có thể đăng nhập ngay.";
+        if (statusEl) statusEl.textContent = error ? `❌ ${error.message}` : "✅ Đã gửi đăng ký. Hãy xác minh email nếu được yêu cầu và chờ chủ web duyệt.";
       });
 
       document.getElementById("authLoginBtn")?.addEventListener("click", async () => {
@@ -9817,19 +10049,34 @@
         const email = (document.getElementById("authEmailInput")?.value || "").trim();
         const password = (document.getElementById("authPasswordInput")?.value || "").trim();
         const { error } = await sbClient.auth.signInWithPassword({ email, password });
-        if (statusEl) statusEl.textContent = error ? `❌ ${error.message}` : "✅ Đăng nhập thành công! Đang đồng bộ...";
-        if (!error) setTimeout(() => modal?.classList.remove("open"), 900);
+        if (error) {
+          if (statusEl) statusEl.textContent = `❌ ${error.message}`;
+          return;
+        }
+        await pullCloudProgress();
+        if (currentAccountStatus === "approved") {
+          if (statusEl) statusEl.textContent = "✅ Đăng nhập thành công! Đang đồng bộ...";
+          setTimeout(() => modal?.classList.remove("open"), 900);
+        } else if (statusEl) {
+          statusEl.textContent = currentAccountStatus === "rejected" ? "❌ Tài khoản chưa được duyệt." : "⏳ Đăng nhập được nhưng tài khoản đang chờ chủ web duyệt.";
+        }
       });
 
       document.getElementById("cloudSyncNowBtn")?.addEventListener("click", async () => {
-        await pushCloudProgress();
-        showToast("☁️ Đã lưu tiến độ lên đám mây!");
+        try {
+          await pushCloudProgress();
+          showToast("☁️ Đã lưu tiến độ lên đám mây!");
+        } catch (e) {
+          const statusEl = document.getElementById("authStatusMsg");
+          if (statusEl) statusEl.textContent = `❌ Đồng bộ thất bại: ${e.message}`;
+        }
       });
 
       document.getElementById("authLogoutBtn")?.addEventListener("click", async () => {
         if (sbClient) await sbClient.auth.signOut();
         currentAuthUser = null;
         currentUserRole = "user";
+        currentAccountStatus = "guest";
         updateAuthUI();
         showToast("👋 Đã đăng xuất.");
       });
