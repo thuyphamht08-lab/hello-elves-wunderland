@@ -3250,6 +3250,16 @@
         arenaRafId = null;
       }
     }
+    function getArenaMascotImage(elf) {
+      if (!elf) return null;
+      if (arenaMascotImgCache.has(elf.id)) return arenaMascotImgCache.get(elf.id);
+      const svgStr = buildMascotSVG(elf, "cheer");
+      const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr)}`;
+      const img = new Image();
+      img.src = url;
+      arenaMascotImgCache.set(elf.id, img);
+      return img;
+    }
     function getArenaBossImage(bossId) {
       if (arenaBossImgCache.has(bossId)) return arenaBossImgCache.get(bossId);
       try {
