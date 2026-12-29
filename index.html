@@ -2688,11 +2688,37 @@
     function startStudyTimeTracker() {
       if (studyTimeInterval) clearInterval(studyTimeInterval);
       studyTimeInterval = setInterval(() => {
+        if (document.visibilityState !== "visible") return;
         const today = getTodayKey();
         if (!state.studyLogByDate || typeof state.studyLogByDate !== "object") state.studyLogByDate = {};
         state.studyLogByDate[today] = (Number(state.studyLogByDate[today]) || 0) + 10;
         saveState();
+        if (document.getElementById("streakCalendarModal")?.classList.contains("open")) {
+          renderStreakCalendarModal();
+        }
       }, 10000);
+    }
+
+    function bindStreakCalendarControls() {
+      const modal = document.getElementById("streakCalendarModal");
+      const streakButton = document.getElementById("streakBadgeBtn");
+      const closeButton = document.getElementById("closeStreakModalBtn");
+      const previousButton = document.getElementById("prevCalMonthBtn");
+      const nextButton = document.getElementById("nextCalMonthBtn");
+
+      streakButton?.addEventListener("click", openStreakCalendarModal);
+      closeButton?.addEventListener("click", () => modal?.classList.remove("open"));
+      modal?.addEventListener("click", (event) => {
+        if (event.target === modal) modal.classList.remove("open");
+      });
+      previousButton?.addEventListener("click", () => {
+        calendarViewDate = new Date(calendarViewDate.getFullYear(), calendarViewDate.getMonth() - 1, 1);
+        renderStreakCalendarModal();
+      });
+      nextButton?.addEventListener("click", () => {
+        calendarViewDate = new Date(calendarViewDate.getFullYear(), calendarViewDate.getMonth() + 1, 1);
+        renderStreakCalendarModal();
+      });
     }
 
     function openStreakCalendarModal() {
@@ -9473,6 +9499,7 @@
       syncAutomaticDailyStreak();
       claimEligibleStreakRewards();
       startStudyTimeTracker();
+      bindStreakCalendarControls();
       bindAllSaveActions();
       renderHeader();
       loadPracticePool();
