@@ -42,6 +42,11 @@ create trigger on_auth_user_created
 
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 
+insert into public.profiles (id, email, role, status)
+select id, email, 'user', 'pending'
+from auth.users
+on conflict (id) do nothing;
+
 create or replace function public.is_approved_user()
 returns boolean
 language sql
