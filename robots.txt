@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://thuyphamht08-lab.github.io/hello-elves-wunderland/sitemap.xml

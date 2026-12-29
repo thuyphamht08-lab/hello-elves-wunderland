@@ -11,3 +11,7 @@ Public language-learning app hosted on GitHub Pages with Supabase authentication
 5. Keep the project's **anon/public key** in `supabase-config.js`. Never put a `service_role` key in this static website.
 
 New signups are held for admin approval. Approved users can sync their own progress. Admins can approve accounts and publish shared custom vocabulary, grammar, articles, and site metadata with version notes from the account panel. Changes to built-in content and application code are still deployed through GitHub Pages.
+
+## Google Search
+
+The site includes a sitemap at `https://thuyphamht08-lab.github.io/hello-elves-wunderland/sitemap.xml`. Add the URL-prefix property `https://thuyphamht08-lab.github.io/hello-elves-wunderland/` in Google Search Console, verify ownership using Google's HTML tag or HTML file method, submit the sitemap, and request indexing for the homepage. Google decides when and how prominently to show the site.
