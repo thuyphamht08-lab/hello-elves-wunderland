@@ -9706,9 +9706,10 @@
 
     function getSbConfig() {
       const defaults = window.ELVES_SUPABASE_CONFIG || {};
+      const useCustomConfig = localStorage.getItem("elves_sb_custom_config") === "true";
       return {
-        url: localStorage.getItem("elves_sb_url") || defaults.url || "",
-        key: localStorage.getItem("elves_sb_key") || defaults.anonKey || ""
+        url: useCustomConfig ? localStorage.getItem("elves_sb_url") || "" : defaults.url || "",
+        key: useCustomConfig ? localStorage.getItem("elves_sb_key") || "" : defaults.anonKey || ""
       };
     }
 
@@ -10029,8 +10030,15 @@
       document.getElementById("saveSbConfigBtn")?.addEventListener("click", () => {
         const u = (sbUrlIn?.value || "").trim();
         const k = (sbKeyIn?.value || "").trim();
-        localStorage.setItem("elves_sb_url", u);
-        localStorage.setItem("elves_sb_key", k);
+        if (u && k) {
+          localStorage.setItem("elves_sb_url", u);
+          localStorage.setItem("elves_sb_key", k);
+          localStorage.setItem("elves_sb_custom_config", "true");
+        } else {
+          localStorage.removeItem("elves_sb_url");
+          localStorage.removeItem("elves_sb_key");
+          localStorage.removeItem("elves_sb_custom_config");
+        }
         connectSupabaseClient();
         if (statusEl) statusEl.textContent = u && k ? "✅ Đã lưu kết nối Supabase!" : "⚠️ Hãy nhập đủ URL và anon key.";
       });
