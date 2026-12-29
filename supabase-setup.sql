@@ -6,6 +6,11 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
+alter table public.profiles add column if not exists email text;
+alter table public.profiles add column if not exists role text not null default 'user';
+alter table public.profiles add column if not exists status text not null default 'pending';
+alter table public.profiles add column if not exists created_at timestamptz not null default now();
+
 create table if not exists public.user_progress (
   user_id uuid primary key references auth.users(id) on delete cascade,
   state_json jsonb not null default '{}'::jsonb,
