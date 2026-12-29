@@ -1859,6 +1859,7 @@
     <div class="music-track-row">
       <button type="button" class="music-track-btn" data-track="rain">🌧️ Mưa rơi nhẹ</button>
       <button type="button" class="music-track-btn" data-track="ocean">🌊 Sóng biển</button>
+      <button type="button" class="music-track-btn" data-track="storm">🌬️ Gió bão</button>
       <button type="button" class="music-track-btn" data-track="forest">🌲 Gió rừng</button>
       <button type="button" class="music-track-btn" data-track="lofi">🎹 Lo-fi êm dịu</button>
       <button type="button" class="music-track-btn" data-track="spotify">🎧 Spotify episode</button>
@@ -9611,6 +9612,10 @@
         toggleBtn.onclick = () => widget.classList.toggle("open");
       }
 
+      const builtInAmbientTracks = {
+        ocean: { src: "./assets/audio/song-bien.mp3", label: "Sóng biển", icon: "🌊" },
+        storm: { src: "./assets/audio/gio-bao.mp3", label: "Gió bão", icon: "🌬️" }
+      };
       document.querySelectorAll("#studyMusicWidget .music-track-btn").forEach(btn => {
         btn.onclick = () => {
           document.querySelectorAll("#studyMusicWidget .music-track-btn").forEach(b => b.classList.remove("active"));
@@ -9625,14 +9630,15 @@
             return;
           }
           stopSpotifyEpisode();
-          if (track === "ocean" && audioEl) {
-            audioEl.src = "./assets/audio/song-bien.mp3";
+          const ambientTrack = builtInAmbientTracks[track];
+          if (ambientTrack && audioEl) {
+            audioEl.src = ambientTrack.src;
             audioEl.loop = true;
             const volume = Number(document.getElementById("musicVolRange")?.value ?? 35);
             audioEl.volume = Math.max(0, Math.min(1, volume / 100));
-            if (statusEl) statusEl.textContent = "🌊 Đang phát: Sóng biển";
+            if (statusEl) statusEl.textContent = `${ambientTrack.icon} Đang phát: ${ambientTrack.label}`;
             audioEl.play().catch(error => {
-              if (statusEl) statusEl.textContent = `❌ Không phát được tiếng sóng biển: ${error?.message || "lỗi không xác định"}`;
+              if (statusEl) statusEl.textContent = `❌ Không phát được ${ambientTrack.label}: ${error?.message || "lỗi không xác định"}`;
             });
             return;
           }
