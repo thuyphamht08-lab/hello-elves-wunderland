@@ -1857,29 +1857,13 @@
       <button type="button" id="closeMusicWidgetBtn" style="border:none; background:#eef3eb; color:var(--primary-dark); border-radius:999px; width:24px; height:24px; font-weight:900; cursor:pointer;">✕</button>
     </div>
     <div class="music-track-row">
-      <button type="button" class="music-track-btn" data-track="rain">🌧️ Mưa rơi nhẹ</button>
       <button type="button" class="music-track-btn" data-track="ocean">🌊 Sóng biển</button>
       <button type="button" class="music-track-btn" data-track="storm">🌬️ Gió bão</button>
-      <button type="button" class="music-track-btn" data-track="forest">🌲 Gió rừng</button>
-      <button type="button" class="music-track-btn" data-track="lofi">🎹 Lo-fi êm dịu</button>
-      <button type="button" class="music-track-btn" data-track="spotify">🎧 Spotify episode</button>
-    </div>
-    <div id="spotifyEpisodePlayer" style="display:none; margin-bottom:8px;">
-      <iframe
-        id="spotifyEpisodeFrame"
-        title="Spotify episode"
-        src="about:blank"
-        width="100%"
-        height="232"
-        style="border:0; border-radius:12px;"
-        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-        loading="lazy"></iframe>
-      <div style="font-size:0.72rem; color:var(--muted); margin-top:4px;">Phát và chỉnh âm lượng trong trình phát Spotify.</div>
     </div>
     <div style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
       <label class="btn btn-outline" style="flex:1; padding:5px 8px; font-size:0.76rem; text-align:center; cursor:pointer; margin:0;">
-        📂 Tải nhạc riêng (.MP3)
-        <input type="file" id="customMusicFileInput" accept="audio/*" hidden />
+        📂 Thêm âm thanh riêng
+        <input type="file" id="customMusicFileInput" accept="audio/*" multiple hidden />
       </label>
       <button type="button" class="btn btn-outline" id="musicStopBtn" style="padding:5px 10px; font-size:0.76rem;">⏹️ Tắt</button>
     </div>
@@ -1890,13 +1874,6 @@
       <span id="musicVolLabel">35%</span>
     </label>
     <audio id="customMusicAudioEl" loop style="display:none;"></audio>
-    <div style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
-      <label class="btn btn-outline" style="flex:1; padding:5px 8px; font-size:0.76rem; text-align:center; cursor:pointer; margin:0;">
-        ➕ Thêm nhạc vào list (.MP3)
-        <input type="file" id="customMusicFileInput" accept="audio/*" multiple hidden />
-      </label>
-      <button type="button" class="btn btn-outline" id="musicStopBtn" style="padding:5px 10px; font-size:0.76rem;">⏹️ Tắt</button>
-    </div>
     <p class="quote-float-text" id="quoteFloatText"></p>
     <p class="quote-float-author" id="quoteFloatAuthor"></p>
     <div class="quote-float-actions">
@@ -2546,6 +2523,7 @@
     let studyTimeInterval = null;
     let ambientFallEnabled = true;
     let ambientFallTimer = null;
+    const uploadedMusicTracks = [];
 
     const MOTIVATIONAL_QUOTES = [
       { text: "The limits of my language mean the limits of my world.", author: "Ludwig Wittgenstein" },
@@ -8764,28 +8742,58 @@
       };
     }
 
+    function renderUploadedMusicPlaylist() {
+      const listEl = document.getElementById("customMusicPlaylist");
+      if (!listEl) return;
+
+      listEl.replaceChildren();
+      if (!uploadedMusicTracks.length) {
+        const emptyLabel = document.createElement("div");
+        emptyLabel.style.cssText = "font-size:0.74rem;color:var(--muted);font-weight:700;";
+        emptyLabel.textContent = "Chưa có âm thanh riêng nào được tải lên.";
+        listEl.appendChild(emptyLabel);
+        return;
+      }
+
+      uploadedMusicTracks.forEach(track => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "music-track-btn";
+        button.style.width = "100%";
+        button.textContent = `🎵 ${track.name}`;
+        button.title = track.name;
+        button.addEventListener("click", () => playUploadedMusicTrack(track, button));
+        listEl.appendChild(button);
+      });
+    }
+
+    function playUploadedMusicTrack(track, activeButton = null) {
+      const audioEl = document.getElementById("customMusicAudioEl");
+      const statusEl = document.getElementById("musicTrackStatus");
+      if (!audioEl) return;
+
+      document.querySelectorAll("#studyMusicWidget .music-track-btn").forEach(button => button.classList.remove("active"));
+      activeButton?.classList.add("active");
+      audioEl.src = track.src;
+      audioEl.loop = true;
+      const volume = Number(document.getElementById("musicVolRange")?.value ?? 35);
+      audioEl.volume = Math.max(0, Math.min(1, volume / 100));
+      if (statusEl) statusEl.textContent = `🎵 Đang phát: ${track.name}`;
+      audioEl.play().catch(error => {
+        if (statusEl) statusEl.textContent = `❌ Không phát được ${track.name}: ${error?.message || "lỗi không xác định"}`;
+      });
+    }
+
     const customMusicFileInput = document.getElementById("customMusicFileInput");
     if (customMusicFileInput) {
       customMusicFileInput.onchange = (e) => {
         const files = Array.from(e.target.files || []);
         if (!files.length) return;
-        const audioEl = document.getElementById("customMusicAudioEl");
-        const statusEl = document.getElementById("musicTrackStatus");
-        const listEl = document.getElementById("customMusicPlaylist");
-        const vol = (Number(document.getElementById("musicVolRange")?.value) || 35) / 100;
-        const file = files[0];
-        const url = URL.createObjectURL(file);
-        stopSpotifyEpisode();
-        if (audioEl) {
-          audioEl.src = url;
-          audioEl.volume = Math.max(0, Math.min(1, vol));
-          audioEl.play().catch(() => {});
-        }
-        if (statusEl) statusEl.textContent = `🎵 Đang phát: ${file.name}`;
-        if (listEl) {
-          listEl.innerHTML = files.map(f => `<div style="font-size:0.76rem;font-weight:800;color:var(--primary-dark);">🎶 ${f.name}</div>`).join("");
-        }
-        showToast(`🎧 Đã tải "${file.name}"!`);
+        const newTracks = files.map(file => ({ name: file.name, src: URL.createObjectURL(file) }));
+        uploadedMusicTracks.push(...newTracks);
+        renderUploadedMusicPlaylist();
+        playUploadedMusicTrack(newTracks[0]);
+        showToast(`🎧 Đã thêm ${newTracks.length} âm thanh vào danh sách.`);
         customMusicFileInput.value = "";
       };
     }
@@ -9573,7 +9581,6 @@
     }
 
     function renderCustomMusicPlaylist() {
-      const listEl = document.getElementById("customMusicPlaylist");
       const statusEl = document.getElementById("musicTrackStatus");
       const audioEl = document.getElementById("customMusicAudioEl");
       const volRange = document.getElementById("musicVolRange");
@@ -9598,7 +9605,6 @@
           if (audioEl) {
             try { audioEl.pause(); audioEl.currentTime = 0; } catch (e) {}
           }
-          stopSpotifyEpisode();
           document.querySelectorAll("#studyMusicWidget .music-track-btn").forEach(b => b.classList.remove("active"));
           if (statusEl) statusEl.textContent = "Chưa phát nhạc nền";
         };
@@ -9620,57 +9626,20 @@
         btn.onclick = () => {
           document.querySelectorAll("#studyMusicWidget .music-track-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
-          const track = btn.dataset.track || "lofi";
-          if (track === "spotify") {
-            if (audioEl) {
-              audioEl.pause();
-              audioEl.currentTime = 0;
-            }
-            playSpotifyEpisode(statusEl);
-            return;
-          }
-          stopSpotifyEpisode();
-          const ambientTrack = builtInAmbientTracks[track];
-          if (ambientTrack && audioEl) {
-            audioEl.src = ambientTrack.src;
-            audioEl.loop = true;
-            const volume = Number(document.getElementById("musicVolRange")?.value ?? 35);
-            audioEl.volume = Math.max(0, Math.min(1, volume / 100));
-            if (statusEl) statusEl.textContent = `${ambientTrack.icon} Đang phát: ${ambientTrack.label}`;
-            audioEl.play().catch(error => {
-              if (statusEl) statusEl.textContent = `❌ Không phát được ${ambientTrack.label}: ${error?.message || "lỗi không xác định"}`;
-            });
-            return;
-          }
-          if (audioEl) {
-            audioEl.pause();
-            audioEl.currentTime = 0;
-          }
-          if (statusEl) statusEl.textContent = `🎧 Đang phát: ${btn.textContent.trim()}`;
-          playFallbackChime(track === "lofi" ? "en" : track === "rain" ? "de" : "ja");
+          const ambientTrack = builtInAmbientTracks[btn.dataset.track];
+          if (!ambientTrack || !audioEl) return;
+          audioEl.src = ambientTrack.src;
+          audioEl.loop = true;
+          const volume = Number(document.getElementById("musicVolRange")?.value ?? 35);
+          audioEl.volume = Math.max(0, Math.min(1, volume / 100));
+          if (statusEl) statusEl.textContent = `${ambientTrack.icon} Đang phát: ${ambientTrack.label}`;
+          audioEl.play().catch(error => {
+            if (statusEl) statusEl.textContent = `❌ Không phát được ${ambientTrack.label}: ${error?.message || "lỗi không xác định"}`;
+          });
         };
       });
 
-      if (listEl && !listEl.children.length) {
-        listEl.innerHTML = `<div style="font-size:0.74rem; color:var(--muted); font-weight:700;">Chưa có file MP3 riêng nào được tải lên.</div>`;
-      }
-    }
-
-    function stopSpotifyEpisode() {
-      const player = document.getElementById("spotifyEpisodePlayer");
-      const frame = document.getElementById("spotifyEpisodeFrame");
-      if (frame) frame.src = "about:blank";
-      if (player) player.style.display = "none";
-    }
-
-    function playSpotifyEpisode(statusEl) {
-      const player = document.getElementById("spotifyEpisodePlayer");
-      const frame = document.getElementById("spotifyEpisodeFrame");
-      if (!player || !frame) return;
-
-      frame.src = "https://open.spotify.com/embed/episode/6c312HoBlKpPWtOwaDSwTu?utm_source=generator";
-      player.style.display = "block";
-      if (statusEl) statusEl.textContent = "🎧 Spotify: nhấn Phát trong khung trình phát.";
+      renderUploadedMusicPlaylist();
     }
 
     function renderSettingsTab() {
