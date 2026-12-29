@@ -2591,6 +2591,28 @@
       }, 2400);
     }
 
+    function bindAmbientFallToggle() {
+      const toggleButton = document.getElementById("toggleFallBtn");
+      if (!toggleButton) return;
+
+      const updateLabel = () => {
+        toggleButton.textContent = `🍃✨ Rơi: ${ambientFallEnabled ? "Bật" : "Tắt"}`;
+      };
+      updateLabel();
+      toggleButton.addEventListener("click", () => {
+        ambientFallEnabled = !ambientFallEnabled;
+        updateLabel();
+        if (ambientFallEnabled) {
+          startAmbientFall();
+          return;
+        }
+
+        if (ambientFallTimer) clearInterval(ambientFallTimer);
+        ambientFallTimer = null;
+        document.querySelectorAll("#ambientFallLayer .falling-item").forEach(item => item.remove());
+      });
+    }
+
     function deleteCustomVocab(id) {
       const lang = state.lang || "de";
       if (!id || !Array.isArray(state.customVocab?.[lang])) return;
@@ -9521,6 +9543,7 @@
       renderCollectionsTab();
       renderCustomMusicPlaylist();
       renderSettingsTab();
+      bindAmbientFallToggle();
       startAmbientFall();
       initSupabaseAuthAndSync();
     }
