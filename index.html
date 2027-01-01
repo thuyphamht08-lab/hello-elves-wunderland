@@ -476,6 +476,12 @@
     .recap-opt-btn.is-wrong {
       background: #fee2e2; color: #991b1b; border-color: #ef4444;
     }
+    .step2-opt.is-correct {
+      background: #dcfce7; color: #166534; border-color: #22c55e;
+    }
+    .step2-opt.is-wrong {
+      background: #fee2e2; color: #991b1b; border-color: #ef4444;
+    }
     .arena-companion-reaction {
       display: flex; align-items: center; justify-content: center; gap: 10px;
       width: 100%; min-height: 92px; margin: 8px 0; padding: 7px 12px;
@@ -5664,14 +5670,19 @@
           btn.onclick = () => {
             const fb = document.getElementById("step2Fb");
             if (btn.dataset.id === item.id) {
+              btn.classList.remove("is-wrong");
+              btn.classList.add("is-correct");
               fb.style.color = "var(--primary-dark)";
               fb.textContent = "✅ Chính xác! +10 xu";
               changeCoins(10);
               markLearnedToday(item.id);
               area.querySelectorAll(".step2-opt").forEach(b => b.disabled = true);
+              setCompanionMood("happy", "Chính xác rồi! Bạn làm tốt lắm! 😄", 2500);
             } else {
+              btn.classList.add("is-wrong");
               fb.style.color = "var(--danger)";
               fb.textContent = `Chưa đúng, thử lại nhé!`;
+              setCompanionMood("sad", "Chưa đúng rồi, thử lại nhé! Mình tin bạn sẽ nhớ ra. 😢", 2500);
             }
           };
         });
