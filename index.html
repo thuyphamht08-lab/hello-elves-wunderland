@@ -9663,6 +9663,56 @@
       return { lang: activeLang, text: "" };
     }
 
+    function inferLookupPartOfSpeech(text, lang) {
+      const clean = String(text || "").trim();
+      const normalize = value => String(value || "")
+        .replace(/\s*\([^)]*\)/g, "")
+        .replace(/[.,!?;:()[\]{}"'“”‘’]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const rawWord = normalize(clean);
+      const word = rawWord.toLocaleLowerCase();
+      if (!word) return null;
+
+      const builtin = lang === "de" ? DEFAULT_VOCAB : lang === "en" ? ENGLISH_VOCAB : lang === "ja" ? JAPANESE_VOCAB : [];
+      const known = [...(builtin || []), ...(state.customVocab?.[lang] || [])].find(item => {
+        const entry = normalize(item.word).toLocaleLowerCase();
+        return entry === word || entry.replace(/^(der|die|das)\s+/, "") === word;
+      });
+      if (known?.gender) {
+        const label = String(known.gender).toLocaleLowerCase();
+        if (["der", "die", "das"].includes(label)) return { part: "noun", gender: label };
+        if (["noun", "verb", "adj", "adv", "phrase"].includes(label)) return { part: label };
+      }
+
+      if (lang === "de") {
+        const article = word.match(/^(der|die|das)\s+(.+)$/);
+        if (article) return { part: "noun", gender: article[1] };
+      }
+      if (/\s/.test(word)) return { part: "phrase" };
+
+      if (lang === "de") {
+        if (/(ung|heit|keit|schaft|nis|tum|ment|chen|lein|ling|ität)$/.test(word)) return { part: "noun" };
+        if (/(ig|lich|isch|bar|los|sam|voll|arm|haft)$/.test(word)) return { part: "adj" };
+        if (/(erweise|wärts)$/.test(word) || ["heute", "gestern", "morgen", "hier", "dort", "oben", "unten", "bald", "oft", "immer", "nie", "sehr", "gern", "gerne"].includes(word)) {
+          return { part: "adv" };
+        }
+        if (/(te|test|ten|tet)$/.test(word) || /(ern|eln)$/.test(word) || (rawWord === word && /en$/.test(word))) {
+          return { part: "verb" };
+        }
+      } else if (lang === "en") {
+        if (/(tion|sion|ment|ness|ity|ship|ance|ence|ism)$/.test(word)) return { part: "noun" };
+        if (/(able|ible|ful|less|ous|ive|ic|ish)$/.test(word)) return { part: "adj" };
+        if (/(ly)$/.test(word)) return { part: "adv" };
+        if (/(ing|ed)$/.test(word)) return { part: "verb" };
+      } else if (lang === "ja") {
+        if (/[ぁ-んァ-ヶ]$/.test(clean) && /[うくぐすつぬぶむる]$/.test(clean)) return { part: "verb" };
+        if (/[ぁ-んァ-ヶ]$/.test(clean) && /い$/.test(clean) && !["きれい", "嫌い"].includes(clean)) return { part: "adj" };
+        if (/[\u4e00-\u9fff]/.test(clean)) return { part: "noun" };
+      }
+      return null;
+    }
+
     async function lookupReadingText(kind, text, sourceLang) {
       const clean = String(text || "").trim();
       const hint = document.getElementById(kind === "article" ? "artLookupHint" : "loreLookupHint");
@@ -9671,6 +9721,15 @@
         return;
       }
       if (!READING_LOOKUP_FIELDS[sourceLang]) sourceLang = "de";
+
+      const inferredType = inferLookupPartOfSpeech(clean, sourceLang);
+      const typeSelect = document.getElementById(kind === "article" ? "artLookupType" : "loreLookupGenderInput");
+      if (typeSelect) {
+        const optionValue = inferredType
+          ? (kind === "article" ? inferredType.part : inferredType.gender || inferredType.part)
+          : "";
+        typeSelect.value = Array.from(typeSelect.options).some(option => option.value === optionValue) ? optionValue : "";
+      }
 
       readingLookupSources[kind] = sourceLang;
       const requestId = ++readingLookupRequests[kind];
