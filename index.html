@@ -9843,27 +9843,42 @@
       if (document.documentElement.dataset.readingLookupSelectionBound !== "1") {
         document.documentElement.dataset.readingLookupSelectionBound = "1";
         let selectionTimer = null;
+        let lastAutoSelectionKey = "";
         document.addEventListener("selectionchange", () => {
           clearTimeout(selectionTimer);
+          const selection = window.getSelection();
+          if (!selection || selection.isCollapsed || !selection.rangeCount) {
+            lastAutoSelectionKey = "";
+            return;
+          }
+
+          const anchor = selection.anchorNode;
+          const focus = selection.focusNode;
+          const text = selection.toString().replace(/\s+/g, " ").trim();
+          if (!text || text.length > 100) return;
+
+          const container = [
+            { kind: "lore", id: "loreScriptText" },
+            { kind: "article", id: "articleReaderContent" }
+          ].find(({ id }) => {
+            const root = document.getElementById(id);
+            return root && anchor && focus && root.contains(anchor) && root.contains(focus);
+          });
+          if (!container) return;
+
+          const sourceLang = READING_LOOKUP_FIELDS[state.lang] ? state.lang : "de";
+          const selectionKey = `${container.kind}:${sourceLang}:${text}`;
+          if (selectionKey === lastAutoSelectionKey) return;
+
           selectionTimer = setTimeout(() => {
-            const selection = window.getSelection();
-            if (!selection || selection.isCollapsed || !selection.rangeCount) return;
-            const anchor = selection.anchorNode;
-            const focus = selection.focusNode;
-            const containers = [
-              { kind: "lore", id: "loreScriptText" },
-              { kind: "article", id: "articleReaderContent" }
-            ];
-            for (const container of containers) {
-              const root = document.getElementById(container.id);
-              if (!root || !anchor || !focus || !root.contains(anchor) || !root.contains(focus)) continue;
-              const text = selection.toString().replace(/\s+/g, " ").trim();
-              if (!text || text.length > 100) return;
-              const sourceLang = READING_LOOKUP_FIELDS[state.lang] ? state.lang : "de";
-              lookupReadingText(container.kind, text, sourceLang);
-              return;
-            }
-          }, 250);
+            const current = window.getSelection();
+            const root = document.getElementById(container.id);
+            const currentText = current?.toString().replace(/\s+/g, " ").trim();
+            if (!current || current.isCollapsed || currentText !== text
+              || !root?.contains(current.anchorNode) || !root.contains(current.focusNode)) return;
+            lastAutoSelectionKey = selectionKey;
+            lookupReadingText(container.kind, text, sourceLang);
+          }, 500);
         });
       }
     }
