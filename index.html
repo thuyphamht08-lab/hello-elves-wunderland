@@ -1634,6 +1634,7 @@
               <input type="text" class="text-input" id="artLookupVi" placeholder="🇻🇳 Việt" style="padding:5px 9px; font-size:0.82rem;" />
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; align-items:center;">
+              <button type="button" class="btn btn-outline" id="artLookupSearchBtn" style="padding:5px 10px; font-size:0.8rem;">🔎 Tra nghĩa</button>
               <select class="text-input" id="artLookupType" style="max-width:130px; padding:5px 8px; font-size:0.8rem;">
                 <option value="">🏷️ Loại từ</option>
                 <option value="noun">noun</option>
@@ -2023,6 +2024,7 @@
               <option value="verb">verb</option>
               <option value="adj">adj</option>
             </select>
+            <button type="button" class="btn btn-outline" id="loreLookupSearchBtn" style="padding:6px 10px; font-size:0.82rem;">🔎 Tra nghĩa</button>
             <button type="button" class="btn btn-outline" id="loreLookupSpeakBtn" style="padding:6px 10px; font-size:0.82rem;">🔊</button>
             <button type="button" class="btn btn-primary" id="loreLookupSaveBtn" style="padding:6px 12px; font-size:0.82rem;">💾 Lưu vào Tủ Từ & Bảng 4 Ngôn Ngữ</button>
           </div>
@@ -9619,12 +9621,260 @@
       document.getElementById("closeElevenModalBtn")?.addEventListener("click", () => elevenModal?.classList.remove("open"));
     }
 
+    const READING_LOOKUP_FIELDS = {
+      de: { article: "artLookupDe", lore: "loreLookupDeInput" },
+      en: { article: "artLookupEn", lore: "loreLookupEnInput" },
+      ja: { article: "artLookupJa", lore: "loreLookupJaInput" },
+      vi: { article: "artLookupVi", lore: "loreLookupViInput" }
+    };
+    const readingLookupRequests = { article: 0, lore: 0 };
+    const readingLookupSources = { article: null, lore: null };
+
+    function getReadingLookupField(kind, lang) {
+      const id = READING_LOOKUP_FIELDS[lang]?.[kind];
+      return id ? document.getElementById(id) : null;
+    }
+
+    function getReadingLookupSource(kind) {
+      const activeLang = READING_LOOKUP_FIELDS[state.lang] ? state.lang : "de";
+      const lastEditedLang = readingLookupSources[kind];
+      const lastEditedField = getReadingLookupField(kind, lastEditedLang);
+      if (lastEditedField?.value.trim()) return { lang: lastEditedLang, text: lastEditedField.value.trim() };
+      const activeField = getReadingLookupField(kind, activeLang);
+      if (activeField?.value.trim()) return { lang: activeLang, text: activeField.value.trim() };
+      for (const lang of Object.keys(READING_LOOKUP_FIELDS)) {
+        const value = getReadingLookupField(kind, lang)?.value.trim();
+        if (value) return { lang, text: value };
+      }
+      return { lang: activeLang, text: "" };
+    }
+
+    async function lookupReadingText(kind, text, sourceLang) {
+      const clean = String(text || "").trim();
+      const hint = document.getElementById(kind === "article" ? "artLookupHint" : "loreLookupHint");
+      if (!clean) {
+        if (hint) hint.textContent = "Nhập hoặc bôi đen từ cần tra trước nhé.";
+        return;
+      }
+      if (!READING_LOOKUP_FIELDS[sourceLang]) sourceLang = "de";
+
+      readingLookupSources[kind] = sourceLang;
+      const requestId = ++readingLookupRequests[kind];
+      for (const lang of Object.keys(READING_LOOKUP_FIELDS)) {
+        const field = getReadingLookupField(kind, lang);
+        if (field) field.value = lang === sourceLang ? clean : "";
+      }
+      if (kind === "lore") {
+        const wordInput = document.getElementById("loreLookupWordInput");
+        if (wordInput) wordInput.value = clean;
+        const meaningInput = document.getElementById("loreLookupMeaningInput");
+        if (meaningInput) meaningInput.value = "";
+      }
+      if (hint) hint.textContent = "⏳ Đang tra nghĩa...";
+
+      const targets = Object.keys(READING_LOOKUP_FIELDS).filter(lang => lang !== sourceLang);
+      const results = await Promise.all(targets.map(async lang => ({
+        lang,
+        text: await translateLineFast(clean, sourceLang, lang)
+      })));
+      if (requestId !== readingLookupRequests[kind]) return;
+
+      let translatedCount = 0;
+      for (const result of results) {
+        if (!result.text) continue;
+        const field = getReadingLookupField(kind, result.lang);
+        if (field) {
+          field.value = result.text;
+          translatedCount++;
+        }
+      }
+      if (kind === "lore") {
+        const meaningInput = document.getElementById("loreLookupMeaningInput");
+        const vietnamese = getReadingLookupField("lore", "vi")?.value || "";
+        if (meaningInput) meaningInput.value = vietnamese;
+      }
+      if (hint) {
+        hint.textContent = translatedCount
+          ? `✅ Đã tra xong (${translatedCount}/3 ngôn ngữ).`
+          : "⚠️ Không tra được bản dịch. Kiểm tra kết nối rồi thử lại hoặc tự nhập nghĩa.";
+      }
+    }
+
+    function bindReadingLookupControls() {
+      for (const lang of Object.keys(READING_LOOKUP_FIELDS)) {
+        for (const kind of ["article", "lore"]) {
+          const field = getReadingLookupField(kind, lang);
+          if (!field || field.dataset.lookupSourceBound === "1") continue;
+          field.dataset.lookupSourceBound = "1";
+          field.addEventListener("input", () => { readingLookupSources[kind] = lang; });
+        }
+      }
+
+      const articleSearchBtn = document.getElementById("artLookupSearchBtn");
+      if (articleSearchBtn && articleSearchBtn.dataset.lookupBound !== "1") {
+        articleSearchBtn.dataset.lookupBound = "1";
+        articleSearchBtn.addEventListener("click", () => {
+          const source = getReadingLookupSource("article");
+          lookupReadingText("article", source.text, source.lang);
+        });
+      }
+
+      const loreSearchBtn = document.getElementById("loreLookupSearchBtn");
+      if (loreSearchBtn && loreSearchBtn.dataset.lookupBound !== "1") {
+        loreSearchBtn.dataset.lookupBound = "1";
+        loreSearchBtn.addEventListener("click", () => {
+          const word = document.getElementById("loreLookupWordInput")?.value.trim() || "";
+          const source = getReadingLookupSource("lore");
+          lookupReadingText("lore", word || source.text, word ? (READING_LOOKUP_FIELDS[state.lang] ? state.lang : source.lang) : source.lang);
+        });
+      }
+
+      const speakBtn = document.getElementById("loreLookupSpeakBtn");
+      if (speakBtn && speakBtn.dataset.lookupBound !== "1") {
+        speakBtn.dataset.lookupBound = "1";
+        speakBtn.addEventListener("click", () => {
+          const source = getReadingLookupSource("lore");
+          const word = document.getElementById("loreLookupWordInput")?.value.trim() || source.text;
+          speakWord(word, READING_LOOKUP_FIELDS[state.lang] ? state.lang : source.lang);
+        });
+      }
+
+      const articleSaveBtn = document.getElementById("artLookupSaveBtn");
+      if (articleSaveBtn && articleSaveBtn.dataset.lookupBound !== "1") {
+        articleSaveBtn.dataset.lookupBound = "1";
+        articleSaveBtn.addEventListener("click", () => {
+          const select = document.getElementById("articleTargetTableSelect");
+          const table = (state.multiLangTables || []).find(item => item.id === select?.value) || getActiveMultiLangTable();
+          const item = {
+            id: `ml_${Date.now()}`,
+            de: document.getElementById("artLookupDe")?.value.trim() || "",
+            en: document.getElementById("artLookupEn")?.value.trim() || "",
+            ja: document.getElementById("artLookupJa")?.value.trim() || "",
+            jaHira: "",
+            vi: document.getElementById("artLookupVi")?.value.trim() || "",
+            type: document.getElementById("artLookupType")?.value.trim() || "",
+            example: document.getElementById("artLookupExample")?.value.trim() || ""
+          };
+          if (!item.de && !item.en && !item.ja && !item.vi) {
+            showToast("⚠️ Hãy tra nghĩa hoặc nhập ít nhất một ngôn ngữ trước khi lưu.");
+            return;
+          }
+          table.items = Array.isArray(table.items) ? table.items : [];
+          table.items.push(item);
+          state.activeMultiLangTableId = table.id;
+          saveState();
+          renderMultiLangTable();
+          showToast(`💾 Đã lưu vào bảng "${table.name}".`);
+        });
+      }
+
+      const saveLoreToCabinet = targetLang => {
+        const word = getReadingLookupField("lore", targetLang)?.value.trim()
+          || document.getElementById("loreLookupWordInput")?.value.trim() || "";
+        const meaning = document.getElementById("loreLookupMeaningInput")?.value.trim()
+          || getReadingLookupField("lore", "vi")?.value.trim() || "";
+        if (!word || !meaning) {
+          showToast("⚠️ Cần có từ và nghĩa tiếng Việt để lưu vào Tủ Từ.");
+          return false;
+        }
+        if (!state.customVocab || typeof state.customVocab !== "object") state.customVocab = {};
+        if (!Array.isArray(state.customVocab[targetLang])) state.customVocab[targetLang] = [];
+        const exists = state.customVocab[targetLang].some(item =>
+          String(item.word || "").toLocaleLowerCase() === word.toLocaleLowerCase()
+          && String(item.meaning || "").toLocaleLowerCase() === meaning.toLocaleLowerCase()
+        );
+        if (!exists) {
+          state.customVocab[targetLang].push({
+            id: `cv_${targetLang}_${Date.now()}`,
+            word,
+            meaning,
+            level: targetLang === "ja" ? "N5" : "A1",
+            topic: "Truyện",
+            gender: document.getElementById("loreLookupGenderInput")?.value.trim() || "",
+            example: ""
+          });
+        }
+        return true;
+      };
+
+      const loreSaveBtn = document.getElementById("loreLookupSaveBtn");
+      if (loreSaveBtn && loreSaveBtn.dataset.lookupBound !== "1") {
+        loreSaveBtn.dataset.lookupBound = "1";
+        loreSaveBtn.addEventListener("click", () => {
+          const lang = READING_LOOKUP_FIELDS[state.lang] && state.lang !== "vi" ? state.lang : "de";
+          if (!saveLoreToCabinet(lang)) return;
+          const table = getActiveMultiLangTable();
+          const item = {
+            id: `ml_${Date.now()}`,
+            de: getReadingLookupField("lore", "de")?.value.trim() || "",
+            en: getReadingLookupField("lore", "en")?.value.trim() || "",
+            ja: getReadingLookupField("lore", "ja")?.value.trim() || "",
+            jaHira: "",
+            vi: document.getElementById("loreLookupMeaningInput")?.value.trim()
+              || getReadingLookupField("lore", "vi")?.value.trim() || "",
+            type: document.getElementById("loreLookupGenderInput")?.value.trim() || "",
+            example: ""
+          };
+          table.items = Array.isArray(table.items) ? table.items : [];
+          if (!table.items.some(existing => existing.de === item.de && existing.en === item.en && existing.ja === item.ja && existing.vi === item.vi)) {
+            table.items.push(item);
+          }
+          saveState();
+          renderVocabCabinet();
+          renderMultiLangTable();
+          loadPracticePool();
+          showToast("💾 Đã lưu từ vào Tủ Từ và bảng 4 ngôn ngữ.");
+        });
+      }
+
+      document.querySelectorAll(".lore-save-lang-btn").forEach(button => {
+        if (button.dataset.lookupBound === "1") return;
+        button.dataset.lookupBound = "1";
+        button.addEventListener("click", () => {
+          const lang = button.dataset.targetLang;
+          if (!READING_LOOKUP_FIELDS[lang] || lang === "vi" || !saveLoreToCabinet(lang)) return;
+          saveState();
+          renderVocabCabinet();
+          loadPracticePool();
+          showToast(`💾 Đã lưu vào Tủ ${lang.toUpperCase()}.`);
+        });
+      });
+
+      if (document.documentElement.dataset.readingLookupSelectionBound !== "1") {
+        document.documentElement.dataset.readingLookupSelectionBound = "1";
+        let selectionTimer = null;
+        document.addEventListener("selectionchange", () => {
+          clearTimeout(selectionTimer);
+          selectionTimer = setTimeout(() => {
+            const selection = window.getSelection();
+            if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+            const anchor = selection.anchorNode;
+            const focus = selection.focusNode;
+            const containers = [
+              { kind: "lore", id: "loreScriptText" },
+              { kind: "article", id: "articleReaderContent" }
+            ];
+            for (const container of containers) {
+              const root = document.getElementById(container.id);
+              if (!root || !anchor || !focus || !root.contains(anchor) || !root.contains(focus)) continue;
+              const text = selection.toString().replace(/\s+/g, " ").trim();
+              if (!text || text.length > 100) return;
+              const sourceLang = READING_LOOKUP_FIELDS[state.lang] ? state.lang : "de";
+              lookupReadingText(container.kind, text, sourceLang);
+              return;
+            }
+          }, 250);
+        });
+      }
+    }
+
     async function initApp() {
       syncAutomaticDailyStreak();
       claimEligibleStreakRewards();
       startStudyTimeTracker();
       bindStreakCalendarControls();
       bindAllSaveActions();
+      bindReadingLookupControls();
       renderHeader();
       loadPracticePool();
       initRecapGame();
