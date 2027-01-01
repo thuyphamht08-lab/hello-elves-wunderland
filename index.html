@@ -465,9 +465,16 @@
       font-weight: 800; font-size: 0.78rem; cursor: pointer; transition: all .14s;
     }
     .mood-chip-btn:hover { background: #f0f6ef; transform: translateY(-1px); }
+    .mood-chip-btn:active { transform: scale(0.95); }
     .mood-chip-btn.active {
       background: var(--primary); color: #fff; border-color: var(--primary-dark);
       box-shadow: 0 4px 10px rgba(79,111,82,0.2);
+    }
+    .recap-opt-btn.is-correct {
+      background: #dcfce7; color: #166534; border-color: #22c55e;
+    }
+    .recap-opt-btn.is-wrong {
+      background: #fee2e2; color: #991b1b; border-color: #ef4444;
     }
     @keyframes mascotJoy {
       0%, 100% { transform: translateY(0) scale(1); }
@@ -3252,12 +3259,14 @@
     }
     function getArenaMascotImage(elf) {
       if (!elf) return null;
-      if (arenaMascotImgCache.has(elf.id)) return arenaMascotImgCache.get(elf.id);
-      const svgStr = buildMascotSVG(elf, "cheer");
+      const mood = currentCompanionMood || "cheer";
+      const cacheKey = `${elf.id}:${mood}`;
+      if (arenaMascotImgCache.has(cacheKey)) return arenaMascotImgCache.get(cacheKey);
+      const svgStr = buildMascotSVG(elf, mood);
       const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr)}`;
       const img = new Image();
       img.src = url;
-      arenaMascotImgCache.set(elf.id, img);
+      arenaMascotImgCache.set(cacheKey, img);
       return img;
     }
     function getArenaBossImage(bossId) {
@@ -4019,6 +4028,7 @@
         }
         optsEl.querySelectorAll(".recap-opt-btn").forEach(b => b.disabled = true);
         if (outcome === "timeout") {
+          optsEl.querySelector(`[data-id="${CSS.escape(target.id)}"]`)?.classList.add("is-correct");
           recapCombo = 0;
           const dmg = boss.dmg || 20;
           playerHp = Math.max(0, playerHp - dmg);
@@ -4055,6 +4065,10 @@
             bossQuestionTimerId = null;
           }
           const isRight = btn.dataset.id === target.id;
+          btn.classList.add(isRight ? "is-correct" : "is-wrong");
+          if (!isRight) {
+            optsEl.querySelector(`[data-id="${CSS.escape(target.id)}"]`)?.classList.add("is-correct");
+          }
           if (isRight) {
             recapScore++;
             recapCombo++;
@@ -5389,7 +5403,16 @@
       const dockBubble = document.getElementById("dockSpeechBubble");
       if (dockBubble) dockBubble.textContent = customSpeechLine || getMoodSpeech(elf, currentCompanionMood);
       document.querySelectorAll("#companionMoodBtns .mood-chip-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.mood === currentCompanionMood);
+        const isActive = btn.dataset.mood === currentCompanionMood;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-pressed", String(isActive));
+        if (btn.dataset.bound === "1") return;
+        btn.dataset.bound = "1";
+        btn.addEventListener("click", () => {
+          const mood = btn.dataset.mood;
+          if (!mood) return;
+          setCompanionMood(mood);
+        });
       });
     }
 
