@@ -6091,15 +6091,28 @@
     function buildChronicleText(lang, elf, canon, arc, phaseNote, eraQuoteVi) {
       const seed = ELF_CHRONICLE_SEEDS[elf.id] || ELF_CHRONICLE_SEEDS.feanor;
       if (lang === "de") {
-        return `In dieser Chronik über ${elf.name} (${seed.deRealm}) prägt ${seed.deRelic} seinen Weg. ${seed.deMotif}`;
+        return `In dieser Chronik über ${elf.name} nimmt das Kapitel „${canon}“ seinen Platz am dunklen Rand Mittelerdeins. ${phaseNote} führt ${elf.name} durch ${seed.deRealm}, wo alte Schwüre, königliche Pflichten und persönliche Zweifel aufeinander treffen. ${seed.deRelic} prägt jeden Schritt: nicht als bloße Macht, sondern als Prüfstein für Mut, Vergebung und Verantwortung. ${seed.deMotif} Dennoch sucht ${elf.name} einen Weg, der Weisheit über Rache stellt und die Lebenden über die Totenpflichten bewahren soll. Dabei erinnert jeder verlassene Hof an den Weißen Rat, und jedes Lagerfeuer zeigt, wie schnell Hoffnung in einer Welt des Zwiespalts erlöschen kann. ${elf.name} lernt, dass ein Held nicht nur mit einer großen Tat, sondern auch mit kleinen Entscheidungen entschieden wird. Nachts prüft ${elf.name} die Waffen, spricht mit den Gefährten und achtet auf Zeichen in Wind und Schnee. Als Morgengrauen über den Bergen erscheint, führt eine klare Wahl aus dem Zweifel heraus: ${canon} verlangt einen festen Entschluss und die Bereitschaft, die Folgen gemeinsam zu tragen. Die Chronik bewahrt diesen Augenblick als einen Prüfstein des Herzens und als Teil des langen Widerstands gegen Morgoths Schatten.`;
       }
       if (lang === "en") {
-        return `In this chronicle of ${elf.name}, the story unfolds through memory, trial, and enduring legacy. ${seed.enMotif}`;
+        return `In this chronicle, the chapter “${canon}” places ${elf.name} upon a difficult road across Middle-earth. During ${phaseNote}, ${elf.name} journeys through ${seed.realm}, where ancient oaths, royal duties, and private doubts meet. ${seed.relic} marks every choice, but it is never only a symbol of power; it tests courage, forgiveness, and responsibility. ${seed.enMotif} Even so, ${elf.name} seeks a path that places wisdom above vengeance and keeps the living from being crushed by the demands of the dead. Each abandoned hall recalls the counsel of Rivendell, while every campfire shows how quickly hope can fade when friends begin to disagree. The hero is shaped not only by famous deeds, but also by quiet choices made at dawn and on lonely marches. At night, ${elf.name} checks weapons, speaks with companions, and watches for omens in wind and snow. When morning rises beyond the mountains, ${canon} demands a firm decision and the willingness to share its consequences. This moment endures in the chronicle as a test of heart and as a small light kept alive against the shadow of Morgoth.`;
       }
       if (lang === "ja") {
-        return `${elf.name}の年代記では、記憶と試練、そして受け継がれる宿命が描かれる。${seed.jaMotif}`;
+        return `${elf.name}の年代記において、「${canon}」の章は中つ国を横切る険しい旅路に彼を立たせる。${phaseNote}の時期、${elf.name}は${seed.realm}を巡り、古い誓い、王家の責務、そして心の迷いに向き合う。${seed.relic}は力の象徴であるだけでなく、勇気、許し、責任を問う試練でもある。${seed.jaMotif}見慣れた館を離れても、遠くではオークの太鼓が響き、影の谷や荒れた海と嵐が囁く。けれども${elf.name}は復讐よりも知恵を選び、死者の義務に生者を押し潰されない道を探す。廃れた館にはリヴェンデルの会議が思い出され、焚き火のそばでは仲間が意見を分け合う。英雄を形作るのは一度の大きな偉業だけではなく、夜明けの小さな決意と孤独な行軍における選択である。夜ごとに地図を描き、武具を点検し、仲間と語り、風雪の兆しを見守る。山の向こうに朝が昇ると、「${canon}」は確固たる決断と、結果を分かち合う覚悟を求める。この瞬間は年代記の中で心の試練として、モルゴスの影に対して守り続けられた小さな希望として記される。`;
       }
-      return `Biên niên sử về ${elf.name} — ${canon}. Trong ${phaseNote}, chàng là ${arc}. ${seed.viMotif} ${eraQuoteVi}`;
+      return `Trong chương “${canon}”, biên niên sử dẫn ${elf.name} vượt qua con đường nguy hiểm bậc nhất của Trung Địa. Khi ${phaseNote}, chàng đi qua ${seed.realm}, nơi những lời thề cổ, bổn phận hoàng gia và nỗi nghi hoặc riêng tư va chạm nhau. ${seed.relic} làm dấu cho từng quyết định, không đơn thuần là vật chứng của quyền lực mà còn là phép thử đối với lòng dũng cảm, sự tha thứ và trách nhiệm. ${seed.viMotif} Xa khỏi mái vòm quen thuộc, ${elf.name} vẫn nghe tiếng trống của Orc, tiếng thì thầm trong thung lũng tối và tiếng biển gió không ngừng vọng về. Dù vậy, chàng tìm con đường đặt trí tuệ lên trên thù hận, không để người sống bị khuất phục bởi nghĩa vụ dành cho người chết. Mỗi đại sảnh bỏ hoang gợi nhớ Hội đồng tại Rivendell, còn mỗi đêm lửa trại cho thấy hy vọng có thể lung lay khi bạn bè bất đồng. Một anh hùng không chỉ được hình thành bởi một hành động vĩ đại, mà còn bởi những lựa chọn nhỏ vào mỗi bình minh và trên từng chặng hành quân cô đơn. Về đêm, ${elf.name} ghi lại lộ trình, kiểm tra vũ khí, trò chuyện với đồng đội và quan sát dấu hiệu trong gió tuyết. Khi bình minh lên trên núi, “${canon}” đòi một quyết tâm kiên định và sự sẵn sàng cùng nhau chịu hậu quả. Khoảnh khắc ấy được lưu trong ký ức như phép thử của trái tim và một tia sáng nhỏ được giữ lại trước bóng tối Morgoth.`;
+    }
+
+    function extendStageOneText(lang, base, elf, canon) {
+      if (lang === "de") {
+        return `${base} ${elf.name} erzählt den Gefährten nicht, dass die Erinnerung an diesen frühen Morgen auch eine Warnung enthält. Große Begabung zieht Erwartungen an, und jede Entscheidung hinterlässt einen Schatten, den selbst Freunde später erkennen können. Als ${canon} näher rückt, misst ${elf.name} die eigene Stärke an Pflicht, Geduld und Wahrhaftigkeit. In den langen Diskussionen am Hof lernt ${elf.name}, dass Diplomatie manchmal mutiger ist als ein Schwert. Die Gefährten sprechen von Valinor, Rivendell und dem großen Widerstand gegen Morgoth, doch der Weg beginnt hier mit einer kleinen Pflicht: zuhören, Verantwortung übernehmen und niemanden allein lassen. So wird aus Kindheit ein Versprechen, das später über Jahre hinaus geprüft werden muss. Selbst die kleinste Erinnerung an einen sicheren Morgen bleibt deshalb eine Quelle des Mutes. Sie gibt ${elf.name} in gefährlichen Nächten die Ruhe, einen neuen Schritt zu wagen und den Gefährten Hoffnung zu zeigen.`;
+      }
+      if (lang === "en") {
+        return `${base} ${elf.name} does not tell the companions that this early memory also carries a warning. Great talent attracts great expectations, and every choice leaves a shadow that friends may later recognize. As “${canon}” approaches, ${elf.name} measures strength against duty, patience, and honesty. In the long debates of the hall, ${elf.name} learns that diplomacy can be braver than a sword. The companions speak of Valinor, Rivendell, and the long resistance against Morgoth, but the road begins here with a simple duty: listen, accept responsibility, and never abandon a friend. In this way, childhood becomes a promise that must be tested across many dangerous years. Even a small memory of safe mornings can become a source of courage. It gives ${elf.name} enough calm to take another step and show hope to the companions during dangerous nights.`;
+      }
+      if (lang === "ja") {
+        return `${base} ${elf.name}は仲間に、この幼い記憶にも警告が含まれているとは語らない。卓越した才能は大きな期待を呼び、選択の一つ一つが後に仲間に見える影を残す。「${canon}」が近づくにつれて、${elf.name}は自らの力を義務、忍耐、誠実さと照らし合わせる。館での長い議論の中で、外交が剣より勇敢なときもあると学ぶ。ヴァリノール、リヴェンデル、モルゴスへの長い抵抗を語る仲間たちにとって、旅はまず「聞くこと、責任を引き受けること、友を見捨てないこと」という小さな約束から始まる。こうして幼年期は、危険な歳月を越えて試される一つの誓いとなる。`;
+      }
+      return `${base} ${elf.name} không kể cho đồng đội rằng ký ức thuở nhỏ ấy cũng là một lời cảnh báo. Tài năng lớn đi kèm kỳ vọng lớn, và mỗi quyết định để lại bóng tối mà sau này bạn bè có thể nhận ra. Khi “${canon}” đến gần, ${elf.name} đo sức mạnh bằng bổn phận, kiên nhẫn và sự ngay thẳng. Trong những cuộc tranh luận dài tại đại sảnh, chàng hiểu rằng ngoại giao đôi khi cũng dũng cảm hơn kiếm giáo. Đồng đội bàn về Valinor, Rivendell và cuộc kháng cự dài lâu chống Morgoth, nhưng con đường bắt đầu từ một bổn phận giản dị: lắng nghe, nhận trách nhiệm và không bao giờ bỏ rơi bạn bè. Như vậy, tuổi thơ trở thành lời hứa sẽ được thử thách suốt nhiều năm đầy nguy hiểm.`;
     }
 
     const ELF_STAGE1_STORIES = {
@@ -6409,10 +6422,18 @@
           ? "Giữa sương mù và tro tàn, những người ở lại vẫn giữ vững hàng ngũ."
           : "Dù thời gian đổi thay, dư âm của kỷ nguyên ấy vẫn vang vọng trong ký ức.";
         const stage1 = num === 1 ? ELF_STAGE1_STORIES[elf.id] : null;
-        const deText = stage1 ? stage1.de : buildChronicleText("de", elf, canon, arc, phaseNote, eraQuoteVi);
-        const enText = stage1 ? stage1.en : buildChronicleText("en", elf, canon, arc, phaseNote, eraQuoteVi);
-        const jaText = stage1 ? stage1.ja : buildChronicleText("ja", elf, canon, arc, phaseNote, eraQuoteVi);
-        const viText = stage1 ? stage1.vi : buildChronicleText("vi", elf, canon, arc, phaseNote, eraQuoteVi);
+        const deText = stage1
+          ? extendStageOneText("de", stage1.de, elf, canon)
+          : buildChronicleText("de", elf, canon, arc, phaseNote, eraQuoteVi);
+        const enText = stage1
+          ? extendStageOneText("en", stage1.en, elf, canon)
+          : buildChronicleText("en", elf, canon, arc, phaseNote, eraQuoteVi);
+        const jaText = stage1
+          ? extendStageOneText("ja", stage1.ja, elf, canon)
+          : buildChronicleText("ja", elf, canon, arc, phaseNote, eraQuoteVi);
+        const viText = stage1
+          ? extendStageOneText("vi", stage1.vi, elf, canon)
+          : buildChronicleText("vi", elf, canon, arc, phaseNote, eraQuoteVi);
 
         const analysisByLang = {
           de: analyzePassageLevel(deText, "de", num),
