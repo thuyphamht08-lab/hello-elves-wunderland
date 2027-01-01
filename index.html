@@ -7960,9 +7960,23 @@
       const clean = String(text || "").trim();
       if (!clean || srcLang === targetLang) return clean;
       try {
-        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${srcLang}&tl=${targetLang}&dt=t&q=${encodeURIComponent(clean)}`);
-        const d = await r.json();
-        return Array.isArray(d?.[0]) ? d[0].map(p => p?.[0] || "").join("").trim() : "";
+        const response = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${srcLang}&tl=${targetLang}&dt=t&q=${encodeURIComponent(clean)}`);
+        if (!response.ok) throw new Error(`Google Translate returned ${response.status}`);
+        const data = await response.json();
+        const translated = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
+        if (translated) return translated;
+      } catch (e) {
+        // Try the independent provider below when Google is blocked or unavailable.
+      }
+      try {
+        const params = new URLSearchParams({ q: clean, langpair: `${srcLang}|${targetLang}` });
+        const response = await fetch(`https://api.mymemory.translated.net/get?${params}`);
+        if (!response.ok) throw new Error(`MyMemory returned ${response.status}`);
+        const data = await response.json();
+        if (data?.responseStatus && Number(data.responseStatus) !== 200) {
+          throw new Error(`MyMemory returned ${data.responseStatus}`);
+        }
+        return String(data?.responseData?.translatedText || "").trim();
       } catch (e) {
         return "";
       }
