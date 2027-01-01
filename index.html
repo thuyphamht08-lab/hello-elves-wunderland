@@ -9674,6 +9674,25 @@
       const word = rawWord.toLocaleLowerCase();
       if (!word) return null;
 
+      const germanNounGenders = {
+        Sohn: "der",
+        Tochter: "die",
+        Vater: "der",
+        Mutter: "die",
+        Bruder: "der",
+        Schwester: "die",
+        Kind: "das",
+        Licht: "das",
+        Freiheit: "die",
+        Morgen: "der"
+      };
+      if (lang === "de") {
+        const articleMatch = word.match(/^(der|die|das)\s+(.+)$/);
+        const baseWord = articleMatch ? articleMatch[2] : word;
+        const gender = articleMatch?.[1] || germanNounGenders[baseWord] || germanNounGenders[baseWord.charAt(0).toUpperCase() + baseWord.slice(1)];
+        if (gender) return { part: "noun", gender };
+      }
+
       const builtin = lang === "de" ? DEFAULT_VOCAB : lang === "en" ? ENGLISH_VOCAB : lang === "ja" ? JAPANESE_VOCAB : [];
       const known = [...(builtin || []), ...(state.customVocab?.[lang] || [])].find(item => {
         const entry = normalize(item.word).toLocaleLowerCase();
