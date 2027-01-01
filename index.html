@@ -476,6 +476,23 @@
     .recap-opt-btn.is-wrong {
       background: #fee2e2; color: #991b1b; border-color: #ef4444;
     }
+    .arena-companion-reaction {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; min-height: 92px; margin: 8px 0; padding: 7px 12px;
+      border: 1.5px solid var(--border); border-radius: 14px; background: #f8faf6;
+      text-align: left; transition: background .2s, border-color .2s;
+    }
+    .arena-companion-reaction[data-mood="happy"],
+    .arena-companion-reaction[data-mood="proud"] {
+      background: #f0fdf4; border-color: #86efac;
+    }
+    .arena-companion-reaction[data-mood="comfort"],
+    .arena-companion-reaction[data-mood="sad"] {
+      background: #fff1f2; border-color: #fda4af;
+    }
+    .arena-companion-avatar { flex: 0 0 58px; width: 58px; }
+    .arena-companion-avatar svg { display: block; width: 100%; height: auto; }
+    .arena-companion-line { color: var(--primary-dark); font-size: .84rem; font-weight: 800; }
     @keyframes mascotJoy {
       0%, 100% { transform: translateY(0) scale(1); }
       40% { transform: translateY(-7px) scale(1.03); }
@@ -3964,6 +3981,10 @@
                 <div class="badge" id="recapAttackBadge" style="background:#fee2e2; color:#991b1b;">⚡ ${boss.name} đang ra đòn! Trả lời đúng để NÉ ĐÒN</div>
                 <span class="badge" id="recapTimerBadge" style="background:#fef3c7; color:#92400e; font-size:0.86rem;">⏱️ 10s</span>
               </div>
+              <div class="arena-companion-reaction" id="arenaCompanionReaction" data-mood="cheer" aria-live="polite">
+                <div class="arena-companion-avatar" id="arenaCompanionReactionAvatar"></div>
+                <div class="arena-companion-line" id="arenaCompanionReactionLine"></div>
+              </div>
               <p class="fc-word" id="recapQuestionWord" style="margin:8px 0;"></p>
               <div id="recapQuestionOpts" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:8px; width:100%; margin-top:8px;"></div>
               <div id="recapQuizFeedback" style="margin-top:10px; font-weight:800; min-height:22px;"></div>
@@ -4017,6 +4038,7 @@
       if (fb) fb.textContent = "";
       optsEl.innerHTML = options.map(opt => `<button type="button" class="btn btn-outline recap-opt-btn" data-id="${opt.id}">${opt.meaning}</button>`).join("");
       overlay.style.display = "flex";
+      setCompanionMood("think", "Đồng hành đang suy nghĩ cùng bạn… 🤔");
 
       let timeLeft = 10;
       if (timerBadge) timerBadge.textContent = `⏱️ ${timeLeft}s`;
@@ -4047,7 +4069,7 @@
           isBossQuestionOpen = false;
           recapQuizIdx++;
           renderRecapGame();
-        }, 850);
+        }, 1800);
       };
 
       bossQuestionTimerId = setInterval(() => {
@@ -4880,16 +4902,29 @@
       return map[mood] || map.cheer;
     }
 
+    function renderArenaQuestionCompanion() {
+      const reaction = document.getElementById("arenaCompanionReaction");
+      const avatar = document.getElementById("arenaCompanionReactionAvatar");
+      const line = document.getElementById("arenaCompanionReactionLine");
+      if (!reaction || !avatar || !line) return;
+      const elf = getActiveElf();
+      reaction.dataset.mood = currentCompanionMood || "cheer";
+      avatar.innerHTML = buildMascotSVG(elf, currentCompanionMood);
+      line.textContent = customSpeechLine || getMoodSpeech(elf, currentCompanionMood);
+    }
+
     function setCompanionMood(mood, customLine = "", autoRevertMs = 0) {
       currentCompanionMood = mood || "cheer";
       customSpeechLine = customLine || "";
       if (moodResetTimer) { clearTimeout(moodResetTimer); moodResetTimer = null; }
       renderHeader();
+      renderArenaQuestionCompanion();
       if (autoRevertMs > 0) {
         moodResetTimer = setTimeout(() => {
           currentCompanionMood = "cheer";
           customSpeechLine = "";
           renderHeader();
+          renderArenaQuestionCompanion();
         }, autoRevertMs);
       }
     }
